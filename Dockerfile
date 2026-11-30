@@ -2,9 +2,9 @@ FROM ubuntu:20.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    bc bison build-essential ccache cpio curl device-tree-compiler \
-    dosfstools flex g++-multilib gcc-multilib git gnupg gperf htop \
-    lib32ncurses5-dev \
+    android-sdk-libsparse-utils bc bison build-essential ccache cpio curl \
+    device-tree-compiler dosfstools file flex g++-multilib gcc-multilib git \
+    gnupg gperf htop lib32ncurses5-dev \
     lib32z-dev libgl1-mesa-dev liblz4-tool libssl-dev libxml2-utils \
     lzop mtools openjdk-8-jdk parted pigz python2 python3 python-is-python2 \
     rsync swig unzip u-boot-tools udev vim-common xsltproc zip zlib1g-dev \

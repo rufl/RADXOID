@@ -2,8 +2,10 @@
 set -euo pipefail
 
 # Debloat for ROCK 3A Android 11: remove Google GMS, telephony/TV/print/carrier
-# packages and heavy launchers/wallpapers to minimize the system image for
-# gaming/emulation. Idempotent: re-running leaves one filter block.
+# packages and non-essential apps to minimize the system image for
+# gaming/emulation while preserving all boot-critical Android 11 components
+# (PermissionController, Launcher3QuickStep, NetworkStack, Shell, Keyguard,
+# StorageManager, etc.). Idempotent and migrates legacy debloat blocks.
 
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source=../config/rock3a.env
@@ -18,21 +20,46 @@ esac
 MK="${SOURCE_DIR}/device/rockchip/rk356x/rk356x_rock_3a_r/rk356x_rock_3a_r.mk"
 [[ -f "${MK}" ]] || { echo "device mk not found: ${MK}" >&2; exit 1; }
 
-if grep -q '^# RADXOID_LEAN_DEBLOAT_APPLIED$' "${MK}"; then
-  echo "debloat: already applied, skipping"
-  exit 0
-fi
+# Strip any previous RADXOID debloat block (both new BEGIN/END and legacy
+# RADXOID_LEAN_DEBLOAT_APPLIED blocks) before appending the current safe list.
+python3 - "${MK}" <<'PY'
+import re
+import sys
+from pathlib import Path
 
-# Carrier APN/SPN copies are telephony-only; the ROCK 3A has no modem.
-sed -i '/apns-full-conf.xml/d; /spn-conf.xml/d' "${MK}"
+mk_path = Path(sys.argv[1])
+text = mk_path.read_text(encoding="utf-8")
 
-# filter-out on the accumulated PRODUCT_PACKAGES list runs after all
-# inherit-product calls, so it catches packages from any included mk.
+# Remove managed BEGIN..END block if present.
+text = re.sub(
+    r"\n?# RADXOID_LEAN_DEBLOAT_BEGIN.*?# RADXOID_LEAN_DEBLOAT_END\n?",
+    "\n",
+    text,
+    flags=re.S,
+)
+
+# Migrate legacy block (# RADXOID_LEAN_DEBLOAT_APPLIED ... , $(PRODUCT_PACKAGES)))
+text = re.sub(
+    r"\n?# RADXOID_LEAN_DEBLOAT_APPLIED\nPRODUCT_PACKAGES := \$\(filter-out .*?, \$\(PRODUCT_PACKAGES\)\)\n?",
+    "\n",
+    text,
+    flags=re.S,
+)
+
+text = text.rstrip() + "\n"
+mk_path.write_text(text, encoding="utf-8")
+PY
+
+# Keep comments OUTSIDE $(filter-out ...): GNU Make treats '#' inside function
+# arguments as literal words, not comments.
+# Never filter out boot-critical packages: PermissionController, Launcher3,
+# Launcher3QuickStep, NetworkStack, Shell, Keyguard, StorageManager,
+# ContactsProvider, Provision, KeyChain, ProxyHandler, PacProcessor.
 cat >> "${MK}" <<'EOF'
 
-# RADXOID_LEAN_DEBLOAT_APPLIED
+# RADXOID_LEAN_DEBLOAT_BEGIN
+# Safe lean package filter-out (GMS, telephony, TV, print, carrier, optional apps).
 PRODUCT_PACKAGES := $(filter-out \
-    # Google GMS and services (no Play Store, no GMS) \
     GmsCore \
     GoogleServicesFramework \
     Phonesky \
@@ -44,9 +71,6 @@ PRODUCT_PACKAGES := $(filter-out \
     GoogleContactsSyncAdapter \
     GoogleFeedback \
     GooglePlayServices \
-    GoogleServicesFramework \
-    \
-    # Telephony (ROCK 3A has no modem) \
     Phone \
     TeleService \
     TelephonyProvider \
@@ -54,8 +78,6 @@ PRODUCT_PACKAGES := $(filter-out \
     Stk \
     ImsService \
     ImsTelephony \
-    \
-    # TV and media center \
     TvSettings \
     TvProvider \
     LiveTvChannel \
@@ -63,26 +85,18 @@ PRODUCT_PACKAGES := $(filter-out \
     TvInputPassthrough \
     TvRemoteService \
     TvRemoteProvider \
-    \
-    # Print services \
     PrintSpooler \
     PrintRecommendationService \
     PrintServiceBroker \
-    \
-    # Carrier services \
     CarrierConfig \
     CarrierServices \
     CarrierDefaultApp \
-    \
-    # Heavy launchers and wallpapers \
     Launcher3QuickStepGo \
     LiveWallpapers \
     LiveWallpapersPicker \
     WallpaperPicker \
     Gallery2 \
     GalleryNew \
-    \
-    # Media apps (not needed for gaming) \
     Books \
     PlayBooks \
     Music \
@@ -95,70 +109,29 @@ PRODUCT_PACKAGES := $(filter-out \
     News \
     PlayNewsstand \
     Magazines \
-    \
-    # Email and contacts \
     Email \
     Exchange \
     Exchange2 \
     Contacts \
-    ContactsProvider \
-    \
-    # Calendar \
     Calendar \
-    CalendarProvider \
     CalendarSyncAdapter \
-    \
-    # Browser and web (optional for gaming) \
-    Browser2 \
-    WebViewGoogle \
-    \
-    # System apps that can be removed for lean image \
     Calculator \
     CalculatorGoogle \
-    Clock \
     DeskClock \
-    CalendarClock \
     SoundRecorder \
     FMRadio \
     Radio \
-    \
-    # Development/debug tools (not needed in production) \
-    DevelopmentSettings \
-    Bugreporter \
-    Dumpstate \
-    Logcatd \
-    \
-    # Accessibility (optional, can be added back if needed) \
-    Accessibility \
-    AccessibilitySettings \
-    TalkBack \
-    SwitchAccess \
-    \
-    # Misc system apps \
     BasicDreams \
     CellBroadcastReceiver \
     CellBroadcastService \
     EmergencyInfo \
-    FusedLocation \
-    GCS \
-    GeocoderProvider \
-    HtmlViewer \
-    KeyChain \
-    Keyguard \
-    Launcher3 \
-    Launcher3QuickStep \
-    ManagedProvisioning \
-    NetworkStack \
-    PacProcessor \
-    PermissionController \
-    Provision \
-    ProxyHandler \
-    SDCard \
-    SettingsIntelligence \
-    Shell \
-    StorageManager \
-    UserDictionaryProvider \
+    DevelopmentSettings \
+    Bugreporter \
+    TalkBack \
+    SwitchAccess \
     , $(PRODUCT_PACKAGES))
+# RADXOID_LEAN_DEBLOAT_END
 EOF
 
-echo "debloat: ${MK} filtered ($(grep -c '^    ' <<< "$(sed -n '/RADXOID_LEAN_DEBLOAT_APPLIED/,$p' "${MK}")") packages)"
+pkg_count=$(sed -n '/# RADXOID_LEAN_DEBLOAT_BEGIN/,/# RADXOID_LEAN_DEBLOAT_END/p' "${MK}" | grep -c '^    [A-Za-z]')
+echo "debloat: ${MK} filtered (${pkg_count} non-critical packages)"
