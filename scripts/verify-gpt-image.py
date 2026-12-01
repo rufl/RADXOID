@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Verify that a RADXOID ROCK 3A gpt.img is bootable from microSD/eMMC."""
 
+from __future__ import annotations
+
 import struct
 import sys
 from pathlib import Path
