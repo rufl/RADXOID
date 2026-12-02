@@ -45,6 +45,7 @@ desired = [
     "# CONFIG_MALI_BIFROST_GATOR_SUPPORT is not set",
     "# CONFIG_MALI_BIFROST_SYSTEM_TRACE is not set",
     "# CONFIG_DEBUG_LIST is not set",
+    "# CONFIG_DEBUG_INFO is not set",
     "CONFIG_TCP_CONG_BBR=y",
     "CONFIG_NET_SCH_FQ=y",
     "CONFIG_DEFAULT_BBR=y",
