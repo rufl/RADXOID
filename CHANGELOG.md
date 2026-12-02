@@ -1,5 +1,21 @@
 # RADXOID Changelog
 
+## [v1.0.27] - RK3568 Performance & Bootability Release
+
+### Performance & Kernel
+- **Power HAL**: Preserved `schedutil` in `Power::interactive()` and `Power::powerSave(false)` (instead of reverting to `interactive`) and disabled `DEBUG_EN` log spam.
+- **Kernel**: Enabled Clang ThinLTO (`CONFIG_LTO_CLANG`, `CONFIG_THINLTO`), `TCP_CONG_BBR` + `NET_SCH_FQ`, `CONFIG_PSI`, and `mq-deadline` (replacing `cfq`); disabled `CONFIG_DEBUG_INFO`, `CONFIG_DEBUG_LIST`, and all 5 Mali-G52 Bifrost debug/trace flags.
+- **DTS**: Enabled `mmc-hs200-1_8v` on `&sdhci` (eMMC) and disabled the phantom MIPI DSI1 / polling I2C touchscreen in `rk3568-rock-3a.dts` for HDMI builds.
+- **Storage & VM**: Removed `,dirsync` and synchronous `discard` (`nodiscard`) from `/data` F2FS; updated `init.tune_io.rc` for `mmcblk0` (microSD) + `mmcblk2` + `dm-0..4`; fixed `fde60000.gpu` devfreq permissions, `cpuset` isolation, `vm.page-cluster=0`, `vfs_cache_pressure=60`, and BBR sysctls.
+- **Toolchain & ART**: Upgraded 64-bit `TARGET_ARCH_VARIANT` to `armv8-2a` (Cortex-A55), enabled `PRODUCT_SYSTEM_SERVER_COMPILER_FILTER=speed`, configured `ro.lmk.*` PSI, disabled nonexistent RIL/G-sensor services, set `wifi.supplicant_scan_interval=180`, and added emulators/streaming apps to `package_performance.xml`.
+
+### Fixed
+- Added `from __future__ import annotations` to `scripts/verify-gpt-image.py` for Python 3.8 compatibility inside the Docker builder.
+
+### Docs
+- Added `docs/PERFORMANCE_OPTIMIZATION_PLAN.md` with the full hardware/software audit.
+
+
 ## [v1.0.25] - Deterministic mismatch diagnostics
 
 ### Added
